@@ -41,6 +41,52 @@ sidebar_position: 1000
 - Automation and Testing 
 
 ## Experience
+### Devx / Platform Engineer , Sweden ( Current )
+
+Github, Claude, Snyk, Platform - Administration / Automation
+
+- DevX - Compute Platform
+    - based on AKS
+    - onboarded by
+        - Gitops ( primarily ) 
+            - and UIOps using Self Service Portal 
+            - Self Service Portal - React & Golang & Posgtres
+    - continuous deployments by ArgoCD
+    - security by 
+        - Cilium/K8S Network Policies
+        - WAF by Azure Front Door
+        - On-Prem connectivity via Firewall Appliance.
+        - Zero Trust using Zcaler Private Access.
+    - everything provisioned by Terraform or ArgoCD
+    - collaboration with Tenants using PR/Gitops
+    - monitored by Grafana LGTM Stack.
+    - secured by DevSecOps
+        - osv-scanner
+        - snyk
+        - Dependency Track
+    - Finops
+        - Custom Chargeback to Tenants.
+        - Recommendations on optimum usage of CPU/MEM.
+    - Backstage for TechDocs
+    - Near Zero HITL ( except for onboarding approval ).
+
+<!-- separate list -->
+
+- DevSecOps
+    - GHAS, Snyk
+    - Dependency Track - SCA / SBOM
+    - Continuous AI Threat Modelling 
+    - AI Pen Testing ( POC )
+
+<!-- separate list -->
+
+- AI & Vibe Apps ( for Non-Developers ) - POC
+    - Tooling and Support 
+        - Device Setup ( Company Portal Packaging) / Remote Terminals.
+        - Golden Path ( Skills and Plugins)
+        - Continuous Deployment
+        - DevSecOps
+        - AI Gateway
 
 ### Platform Engineer , TDCNet Copenhagen ( 2024 )
 - Redfix, PXE Boot, Ansible, Terraform
