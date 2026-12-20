@@ -6,6 +6,4 @@ plugins:
   datasources:
     # Each one is an npm package, also listed in package.json
     "@evidence-dev/csv": {}
-    "@evidence-dev/databricks": {}
     "@evidence-dev/duckdb": {}
-    "@evidence-dev/snowflake": {}
