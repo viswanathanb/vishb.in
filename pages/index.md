@@ -1,229 +1,384 @@
 ---
-title: Home Cluster
-sidebar_position: 93
+title: Publishing an App
+sidebar_position: 92
 hide_title: true
-categories: homelab, k3s, kubernetes, ansible, postgres, flux, gogs, zot, cloudflare, tailscale, netbird
+categories: ios, android, app store, google play, revenuecat, gcp, subscriptions, expo
 ---
 
-# A Kubernetes Cluster at Home, for (Almost) Nothing
+# Publishing an App With a Subscription: The Checklist
 
-There is probably a computer in your home that nobody has switched on this year. An old office desktop, a laptop with a tired battery. Together they make a perfectly good Kubernetes cluster, one that can host a public website, a few private apps and a real database, with **no monthly bill and no open port on your router**.
+Writing the app is the part you planned for. Then come two stores, two sets of forms, a bank account, a signing key you must never lose, and a Google Cloud project whose only job is to let one service talk to another.
 
-This is a reference architecture based on the cluster I run at home: **Ubuntu**, **K3s**, **Postgres**, **Gogs**, **Zot**, **Flux** and a **Cloudflare Tunnel**, all set up by **Ansible**, with **Tailscale** or **NetBird** if you want to reach it when you are out. There is no code here, just the pieces, how they fit, and why. It is the small cousin of [the private AKS cluster](/private_aks): the same ideas, without the invoice.
+This is the list I wish I had when I published mine, in the order I would do it now. It covers the **App Store**, **Google Play**, and a monthly subscription through **RevenueCat**, with the **Google Cloud** setup that Android needs. My app is built with Expo, but the console steps are the same for any framework. Menus move, so treat the paths as of December 2026.
 
-![A home cluster reached through a Cloudflare Tunnel and a private network](/home-k3s/overview.svg)
+**Publishing a free app?** Do parts 1 to 6, part 7 if it has accounts, and then 12 and 13. Come back for the rest when you want to sell something.
+
+Where the stores ask for the same thing, the two steps sit side by side. The boxes can be ticked, and your browser remembers them.
+
+<Checklist />
+
+![The app buys from the stores, the stores tell RevenueCat, and RevenueCat tells your server](/publish-app/overview.svg)
 
 ---
 
-## The Pieces
+## Start These First
 
-| Piece | Its job | Why this one |
+These wait on somebody else. Start them before you need them.
+
+| What | How long | Blocks |
 |---|---|---|
-| **Ubuntu Server** | the operating system | boring, well documented, runs on almost any old machine |
-| **Ansible** | sets up the machines | one playbook, run from your laptop, nothing to install on the machines |
-| **K3s** | Kubernetes | one small program, with an ingress, storage and load balancer included |
-| **Postgres** | the database | one is enough for everything at home |
-| **Gogs** | your Git server | tiny, and your code stays at home |
-| **Zot** | your image registry | one container that stores images and nothing else |
-| **Flux** | deploys your apps | fetches changes by itself, so nothing has to reach in |
-| **Cloudflare Tunnel** | public access | no port forwarding, free certificates, hides your home address |
-| **Tailscale or NetBird** | private access from outside | optional, and free at this size |
+| D-U-N-S number, for a company account | days, sometimes weeks | both developer accounts |
+| Apple and Google developer accounts | a day or more | everything |
+| Bank and tax details, both stores | days | selling anything |
+| Apple's trader status check | days | being listed in the EU |
+| Closed test, for new personal Google accounts | at least 14 days | Google Play production |
+| Google applying the service account's permissions | up to 36 hours | Android purchases in RevenueCat |
 
 ---
 
-## 1. The Machines
+## 1. Accounts
 
-K3s asks for very little: 2 CPU cores and 2 GB of memory for the server, half a gigabyte for each worker. What you run on top decides the rest. A used office desktop with 16 GB is a luxurious start.
+- [ ] **Decide: personal or company.** The store shows this name. A company needs a D-U-N-S number, which is free.
 
-- **Start with one machine.** One is a complete cluster. Add workers when you run out of memory, not before.
-- **Use an SSD.** Databases and Kubernetes both write all the time, and an old spinning disk or an SD card is what makes a home cluster feel slow.
-- **Use a cable.** Wi-Fi works until the evening somebody streams a film.
-- **Give each machine a fixed address** in your router's settings. When the server's address changes, the workers can't find it.
-- **Laptops need two settings:** don't sleep when the lid closes, and keep the battery from sitting at 100%. In return you get a built-in backup battery.
+<Stores>
 
----
+- [ ] **Apple Developer Program**, 99 dollars a year
+- [ ] **Google Play Console**, 25 dollars once
+- [ ] Two-factor sign-in on the Apple account
+- [ ] Two-factor sign-in on the Google account
+- –
+- [ ] **New personal account?** Plan a closed test with at least 12 testers, opted in for 14 days in a row. It comes before production. Company accounts are exempt.
 
-## 2. Ansible: Never Set Up a Machine Twice
+</Stores>
 
-You can install all of this by hand in an evening. The trouble starts a year later, when a disk dies and you try to remember what you typed.
-
-Ansible turns that evening into a file. You keep a list of your machines and a playbook that says what each one should have. It runs on your laptop and talks to the machines over plain SSH, so there is nothing to install on them first.
-
-![Ansible sets up the server and the workers over SSH, then Flux takes over inside the cluster](/home-k3s/ansible.svg)
-
-**The server** gets everything: system settings, Docker, K3s, Gogs and Zot. **A worker** gets the settings and K3s, and joins. Adding a machine is one new line in the list and one more run.
-
-What makes a playbook worth having:
-
-- **It can be run again.** Each step checks first and changes only what differs. A second run that changes nothing is the proof that your notes match reality.
-- **It checks its own work.** After each piece it waits until the thing answers: the registry responds, the node is ready. A playbook that ends without errors should mean a cluster that works.
-- **Versions are pinned** in one place, so an upgrade is a changed number and a run, not a surprise.
-- **Passwords are never in it.** They are generated on the first run and kept in a folder that Git ignores. A worker's join token is read from the server when it is needed, and written down nowhere else.
-- **It hands you the keys at the end:** the cluster's access file and the addresses of everything, ready on your laptop.
-
-Draw one clear line: **Ansible owns the machines, Flux owns what runs in the cluster.** If both manage the same thing, they will quietly undo each other's work.
-
-A playbook is also the best place for the odd fixes you would otherwise forget. One of mine: on Ubuntu 26.04, a security default stops processes inside a container from signalling each other, and Postgres hangs forever while starting. It is one setting, it took an evening to find, and no new machine will ever have the problem again.
+- [ ] **<ServiceIcon name="revenuecat" /> RevenueCat**, free until you track 2,500 dollars in a month, then 1%
+- [ ] **<ServiceIcon name="googlecloud" /> A Google Cloud project**, for Google sign-in and for RevenueCat's access to Play
 
 ---
 
-## 3. K3s: Kubernetes Without the Ceremony
+## 2. Decide What Can't Be Changed
 
-K3s is real Kubernetes in a single program. What makes it right for a home is what comes in the box: **Traefik** to route web traffic, a **load balancer** that uses your machines' own addresses, **storage** on the local disk, and support for **network policies**.
-
-One machine is the server, the others join as workers. If the server is off, running apps keep running, but nothing new is scheduled until it is back. Three servers would solve that. At home, one server and a good backup is the better deal.
-
-The thing to understand early is **storage**. K3s puts an app's data on the disk of the machine it runs on, so that app is tied to that machine. A website with no data moves freely between machines. A database does not.
-
----
-
-## 4. Gogs and Zot: Your Own Git and Registry
-
-A cluster needs two things from outside: the description of what to run, and the images to run. Both can live at home.
-
-**Gogs** is a Git server with a web page, in one small container with its own little database file. Turn off self-registration and require a sign-in to see anything, and it is ready.
-
-**Zot** is a container registry and nothing more. Builds push to it over your home network, which is a lot faster than sending images to the internet and back. Let it clean up by itself: keep the last few versions of each image, or it will eat the disk.
-
-**Run both next to the cluster, not inside it.** They are plain Docker containers on the server. If they ran in Kubernetes, the cluster would need them to start, and they would need the cluster to start.
-
-Two honest warnings:
-
-- **A simple Zot has no password and no encryption.** K3s has to be told to accept that. It also means anyone on your Wi-Fi can replace an image that your cluster will run. Let only your own machines reach it, or turn on sign-in and a certificate. Never put it on the tunnel.
-- **Don't keep the only copy of the plans inside the house they describe.** If Gogs and the cluster share a disk, they die together. Mirror the repositories to a second machine or a free private repository elsewhere. The playbook itself belongs there too.
-
-If that sounds like two things too many, a free hosted Git repository with its registry does the same job. Start there and move home later.
+- [ ] **Bundle ID and package name**, such as `com.example.app`. Use the same one on both. It is permanent after the first upload.
+- [ ] **Store name**, 30 characters at most
+- [ ] **Free or paid.** On Google Play a free app can never become a paid one. Purchases inside a free app can be added later.
+- [ ] **Product IDs.** They can't be renamed or reused, so name them after what they are, not after today's marketing. The name people see can change.
 
 ---
 
-## 5. Public Access: Cloudflare Tunnel
+## 3. A Website With Two Pages
 
-The old way was to forward a port on the router and hope. The tunnel turns it around: a small program in the cluster, `cloudflared`, dials *out* to Cloudflare, and visitors' requests come back down the same line.
-
-- **Your home address stays private.** Visitors only ever see Cloudflare.
-- **It works behind any provider**, including those that share one public address among many homes, where port forwarding isn't possible at all.
-- **Certificates are Cloudflare's job**, and so is absorbing most of the junk traffic.
-- **Only the hostnames you list are published.** Everything else gets a plain "not found".
-
-You need a domain managed at Cloudflare. That is the one thing on this page that costs money: usually 10 to 15 dollars a year.
-
-**Cloudflare Access** can put a sign-in page in front of a hostname, free for up to 50 people. It is a good fit for something a few friends should see and nobody else.
-
-The trade-off: Cloudflare ends the HTTPS connection, so it can read what passes through. For a blog that doesn't matter. For your family's documents, use the private route below.
+- [ ] **Privacy policy**: what you collect, why, where it is stored, for how long, and who else gets it
+- [ ] **Support page** with a working contact address
+- [ ] **How to delete an account**, on the web, if the app has accounts. Google asks for that link.
+- [ ] **Keep the addresses stable.** Both stores point at them.
 
 ---
 
-## 6. Private Access: Tailscale or NetBird
+## 4. Signing and Building
 
-At home you reach the cluster directly. Skip this part if you never need it from anywhere else.
+<Stores>
 
-![Public apps through Cloudflare, private ones through Tailscale or NetBird, and directly at home](/home-k3s/doors.svg)
+- [ ] Register the **App ID**
+- [ ] Choose the **package name**. The first upload fixes it.
+- [ ] Let **Xcode manage** the certificate and the profile
+- [ ] Create an **upload key** outside the project, and **back up the key and its passwords**
+- Apple signs what people install
+- [ ] Use **Play App Signing**: Google keeps the real signing key, yours only proves the upload is from you
+- [ ] Build an **archive** and upload the IPA
+- [ ] Build an **App Bundle** (`.aab`), not an APK
+- [ ] Write a clear reason for **each permission**, such as the microphone
+- [ ] **Remove permissions** you don't use. Frameworks add some without asking.
+- [ ] Raise the **build number** for every upload
+- [ ] Raise the **version code** for every upload
+- [ ] Answer the **encryption question** in the build, so you aren't asked each time. Ordinary HTTPS is exempt.
+- –
 
-Both build a private, encrypted network between *your* devices, on top of WireGuard. Both work without opening a port. Install one on the server and on your phone and laptop, and the cluster is there wherever you are.
+</Stores>
 
-| | Tailscale | NetBird |
-|---|---|---|
-| **Free plan** | up to 6 users, unlimited personal devices | up to 5 users, 100 machines |
-| **Open source** | the apps mostly, not the control server | all of it, server included |
-| **Run the server yourself** | with Headscale, a separate project | yes, supported |
-| **In Kubernetes** | a mature operator that gives each app its own name | a routing peer or an operator |
-| **Pick it when** | you want it working in five minutes | you want to own every part of it |
+- [ ] Keep keys and passwords **out of Git**
 
-Start with either one's hosted free plan. Running NetBird's own server means running something with a public address, which is the very thing this setup avoids.
-
-Whichever you choose, **don't give every device access to everything**. The TV doesn't need your database.
-
----
-
-## 7. Flux: Deploying Without Reaching In
-
-You could deploy by hand from your laptop. It works well until the day you can't remember what you changed.
-
-![You push to Git, Flux fetches the change and applies it](/home-k3s/flux.svg)
-
-With Flux, a Git repository describes what should run. Flux lives in the cluster, looks at the repository every few minutes, and makes the cluster match. Three things follow:
-
-- **Nothing needs access to your home.** Flux asks, nobody pushes. That fits a network with no open ports perfectly.
-- **Undo is a Git revert.**
-- **A dead machine is an inconvenience.** Install Ubuntu, run the playbook, point Flux at the repository, restore the database, and it is back.
-
-The repository is the one in Gogs. Flux can also read its instructions from Zot, packed up like an image. Then each release is one fixed bundle, and the cluster keeps working from it even when Gogs is off.
-
-**Secrets don't belong in Git as they are.** Flux can decrypt them itself if you encrypt them first with SOPS. Keep the key somewhere other than the cluster.
+Neither store accepts a build number it has already seen, even from a build you threw away.
 
 ---
 
-## 8. Postgres: One Database, Well Looked After
+## 5. Set Up the App in Each Store
 
-Run one Postgres, and give each app its own database and its own login inside it. That is one thing to upgrade, one thing to back up, and no app can read another's data.
+<Stores>
 
-Three rules:
+- [ ] **Create the app**: name, language, bundle ID, SKU
+- [ ] **Create the app**: name, language, app or game, free or paid
+- [ ] **App Privacy**: what you collect, and whether it is linked to the user
+- [ ] **Data safety**: what you collect and share, and the account deletion address
+- [ ] **Privacy policy** address, on the App Privacy page
+- [ ] **Privacy policy** address, under App content
+- [ ] **Age rating** questions
+- [ ] **Content rating** questions
+- [ ] "Made for Kids": **no**, unless it really is. It can't be undone.
+- [ ] **Target audience.** Including children under 13 brings in a much stricter set of rules.
+- [ ] **Sign-in details** for the reviewer, or a note that any Apple ID works
+- [ ] **App access**: an account for the reviewer that works without a second step
+- [ ] **Content rights**: do you show anything that isn't yours?
+- [ ] **Ads** and **advertising ID**
+- [ ] **Price and countries**
+- [ ] **Countries**
+- [ ] **Digital Services Act**: say whether you are a trader. Without it you aren't listed in the EU. A trader's address, phone and email are shown on the store page, so use the company's.
+- [ ] **Contact details.** The email is public here too.
 
-- **Pin the version.** A new major version of Postgres can't open the old one's files. Let that be a decision, not a surprise from a tag called `latest`.
-- **Never publish it.** No tunnel, no port on the home network. Apps reach it inside the cluster, and you reach it through `kubectl`.
-- **Back it up as if the disk will die**, because it is an old disk and it will.
-
-![A nightly dump goes to another machine and, encrypted, outside the home](/home-k3s/backup.svg)
-
-A nightly dump, copied to a second machine and to somewhere outside your home, is plenty. Cloudflare's R2 storage has 10 GB free, which holds a lot of compressed home database. Encrypt the copy before it leaves.
-
-Then restore one. Once. An afternoon now is cheaper than finding out later that the files were empty.
-
----
-
-## 9. Keep It Away From the Rest of Your Home
-
-This is the part most home cluster guides skip. A public app runs *inside your home network*, next to your laptop, your photos and the printer. If somebody breaks into it, that is where they are standing.
-
-- **Fence in public apps.** A network policy that lets them reach their database and nothing on your home network is the most valuable thing on this page.
-- **Include Gogs and Zot in that fence.** They sit on the server itself, so a policy that only protects the other apps forgets them.
-- **Put the cluster on a network of its own** if your router can do it. Many have a guest network that does most of the job.
-- **Don't run apps as root**, and don't give them Kubernetes permissions they didn't ask for.
-- **Let Ubuntu install security updates by itself**, and update K3s every few months.
-- **Turn on two-factor sign-in** for Cloudflare, Gogs and Tailscale or NetBird. Those three accounts are the real keys to your house.
+</Stores>
 
 ---
 
-## What It Really Costs
+## 6. The Store Page
+
+<Stores>
+
+- [ ] Name (30 characters) and subtitle (30)
+- [ ] Name (30 characters) and short description (80)
+- [ ] Description (4,000)
+- [ ] Full description (4,000)
+- [ ] Keywords (100) and promotional text (170)
+- [ ] Your search words, in the description. There is no keyword field.
+- [ ] **Screenshots** in **exactly** the size the slot asks for. An image that is too big is rejected, not shrunk.
+- [ ] **2 to 8 screenshots**, taken on Android and not from your iPhone set
+- The icon comes from the build
+- [ ] Icon, 512&nbsp;×&nbsp;512, and a feature graphic, 1024&nbsp;×&nbsp;500
+- [ ] Category
+- [ ] Category and tags
+- [ ] Support address
+- [ ] Contact email and website
+- [ ] What's new
+- [ ] Release notes
+- [ ] **Review notes**: what the app does, how to reach each part, how to sign in, which outside services it uses
+- –
+- [ ] A **screen recording** from a real iPhone
+- –
+
+</Stores>
+
+> My first iPhone version came back with a request for a screen recording and fuller notes. It was approved about 90 minutes after I sent them, so send them from the start.
+
+---
+
+## 7. Sign-In
+
+Only ask where it is needed. If most of the app works without an account, let it.
+
+<Stores>
+
+- [ ] Turn on **Sign in with Apple** for the App ID
+- [ ] **<ServiceIcon name="googlecloud" /> Consent screen** in Google Cloud: app name, support email, privacy policy, your domain
+- [ ] Use **Apple's own button**
+- [ ] Ask only for `openid`, `email` and `profile`, which need no extra verification
+- –
+- [ ] Set the consent screen to **In production**. In testing, only the people you list can sign in.
+- [ ] Your server checks the token against the **bundle ID**
+- [ ] Create a **web client**. Your server checks the token against its ID.
+- –
+- [ ] Create an **Android client for each signing key**: the Play signing key, your upload key and the debug key
+- [ ] **Account deletion inside the app**
+- [ ] **Account deletion inside the app**, and on the web
+
+</Stores>
+
+> On Android, `DEVELOPER_ERROR` at sign-in means a missing fingerprint. The one people forget is the **Play signing key**, found in Play Console under App integrity: sign-in works on your desk and fails for everyone who installs from the store. After a key upgrade, Play can sign with two keys, and you need a client for each.
+
+---
+
+## 8. Get Ready to Be Paid
+
+<Stores>
+
+- [ ] **Paid Apps Agreement.** It must say *Active*. Until then, no price loads in the app.
+- [ ] **Payments profile** for the company
+- [ ] **Bank account**
+- [ ] **Bank account**, verified with a small test deposit. Copy the amount exactly from the statement, since a few wrong tries lock it.
+- [ ] **Tax forms**
+- [ ] **Tax details**, or the payouts are held
+- [ ] Apply for the **Small Business Program**: 15% instead of 30%. It isn't automatic.
+- –
+
+</Stores>
+
+> Google lowered its fees in 2026. In the US, the UK and the EEA, subscriptions now cost 10%, plus 5% for using Google's own billing.
+
+---
+
+## 9. RevenueCat and Google Cloud
+
+RevenueCat gives you one way to buy on both phones, and one place that knows who has paid. The work is in connecting it.
+
+**<ServiceIcon name="revenuecat" /> The RevenueCat project**
+
+- [ ] Create the project with **two apps**, one per store
+- [ ] An **entitlement**: what the buyer gets
+- [ ] An **offering** with a monthly package: what the app shows
+- [ ] The **public SDK keys** go in the app. They aren't secrets.
+- [ ] The **secret API key** stays on your server
+
+**Connect each store**
+
+<Stores>
+
+- –
+- [ ] **<ServiceIcon name="googlecloud" /> Google Cloud:** turn on the **Google Play Android Developer API** and the **Pub/Sub API**
+- [ ] **In-App Purchase key** (`.p8`), from Users and Access → Integrations. Upload it to RevenueCat.
+- [ ] **<ServiceIcon name="googlecloud" /> Service account** in Google Cloud, with a JSON key. Upload it to RevenueCat.
+- [ ] **App Store Connect API key**, if RevenueCat should create and read your products
+- [ ] In Play Console → Users and permissions, invite the service account: **view financial data**, **manage orders and subscriptions**, and **manage store presence** if RevenueCat should create products
+- –
+- [ ] **Wait.** One of RevenueCat's three checks stayed red for ten hours with everything set up right. It can take 36.
+- [ ] **Live notifications:** paste RevenueCat's address into App Store Server Notifications, for production and sandbox
+- [ ] **<ServiceIcon name="revenuecat" /> Live notifications:** in RevenueCat, press **Connect to Google** and copy the topic's full name
+- –
+- [ ] **<ServiceIcon name="googlecloud" /> Google Cloud:** under Pub/Sub → the topic → Permissions, give `google-play-developer-notifications@system.gserviceaccount.com` the role **Pub/Sub Publisher**
+- –
+- [ ] In Play Console → Monetization setup, paste the topic name and **send a test notification**
+
+</Stores>
+
+> "Test notification couldn't be sent" means the Publisher role is missing. RevenueCat made the topic for me, but not that permission.
+
+---
+
+## 10. The Product
+
+<Stores>
+
+- –
+- [ ] **Upload a build with Google's billing library** to internal testing. RevenueCat's SDK brings the library. Until then, the Subscriptions page in Play Console stays empty.
+- [ ] A **subscription group**, and the subscription in it
+- [ ] A **subscription** with a **base plan**: monthly, renewing by itself
+- [ ] Price, and the prices in other countries
+- [ ] Price and countries. You can start with one and add more.
+- [ ] Display name and description, in each language
+- [ ] Name and benefits, in each language
+- [ ] A **review screenshot** of the paywall
+- [ ] Make the base plan **active**
+
+</Stores>
+
+- [ ] **<ServiceIcon name="revenuecat" /> RevenueCat:** attach both products to the **same entitlement** and the **same package**
+
+---
+
+## 11. The App and the Server
+
+**The paywall must show**
+
+- [ ] The **price from the store**, never one you typed in
+- [ ] The period, what is included, and that it renews by itself
+- [ ] **Restore purchases**
+- [ ] Links to the **terms of use** and the **privacy policy**
+- [ ] Nothing about paying somewhere else, unless you have read both stores' current rules for your countries
+
+**In the app**
+
+- [ ] Start RevenueCat **after sign-in, with your own user ID**. The purchase then follows the account to a new phone.
+- [ ] Handle cancelled, pending and already bought
+- [ ] When someone deletes their account, say that the **subscription goes on until they cancel it in the store**, and link there
+
+**On the server**
+
+- [ ] A **webhook** from RevenueCat, with a secret in the `Authorization` header
+- [ ] When it fires, **ask RevenueCat for the current state** instead of trusting the message
+- [ ] Store when the access **ends** and compare it with the clock, so a lost message can't leave the door open
+- [ ] **The server decides** who has access. The app only shows the answer.
+- [ ] Accept **sandbox purchases** in production. Apple's reviewers buy with them.
+
+**Forms that change when you start selling**
+
+<Stores>
+
+- [ ] App Privacy: add **purchase history** and **coarse location**, since RevenueCat works out the country
+- [ ] Data safety: add **purchase history** and **approximate location**, for the same reason
+- [ ] Description: a link to the **terms of use**
+- [ ] Content rating: **digital purchases, yes**
+
+</Stores>
+
+- [ ] The privacy policy: name **RevenueCat**
+
+---
+
+## 12. Test It Like a Customer
+
+<Stores>
+
+- [ ] Upload to **TestFlight**
+- [ ] Upload to **internal testing** and tick the list of testers
+- [ ] Add testers. Your own team needs no review; others do.
+- [ ] Each tester must **open the invitation link and accept**, with the same account the Play Store uses
+- Purchases in TestFlight are free
+- [ ] Add the same people under **License testing**, or they pay real money
+- [ ] Install from TestFlight
+- [ ] Install **from Play**. A build copied to the phone can't buy.
+- [ ] Buy
+- [ ] Buy, once the sheet says **"Test card, always approves"**
+
+</Stores>
+
+**Then, on both**
+
+- [ ] What you bought opens
+- [ ] Let it run out, and the paywall is back. Test subscriptions renew in minutes, not months.
+- [ ] Delete the app, install it again, and what you bought is still there
+- [ ] Delete the account
+- [ ] Everything again on a **real phone**, with the build you are going to publish
+
+> Still seeing the old version or the old name on Android? It is usually the Play Store's cache. Clear it and force stop the app.
+
+---
+
+## 13. Release
+
+**Before**
+
+- [ ] The **server is up**, and stays up while the app is in review
+- [ ] The build has the right **keys and addresses**, and none of the ones from development
+- [ ] The new **privacy policy** is published
+
+**In the stores**
+
+<Stores>
+
+- [ ] Pick the tested build on the version page
+- [ ] **Promote** the tested release to production. Uploading it again gives "version code already used".
+- [ ] Add the **subscription to the version page**. The first one is reviewed together with the app.
+- [ ] Check that the base plan is active in the countries you release to
+- [ ] Choose **manual release**, at least the first time
+- [ ] Turn on **managed publishing** if you want to choose the moment
+- [ ] Submit, and watch your email. Reviewers ask questions there.
+- [ ] Send for review. The first one usually takes a few days.
+
+</Stores>
+
+**After**
+
+- [ ] **Install it from the store** yourself
+- [ ] Commit the new build numbers, and write down what you did
+
+---
+
+## What It Costs
 
 | Item | Cost |
 |---|---|
-| Ubuntu, Ansible, K3s, Postgres, Gogs, Zot, Flux | 0 |
-| Cloudflare Tunnel, certificates, Access up to 50 people | 0 |
-| Tailscale or NetBird, free plan | 0 |
-| A private repository elsewhere, as the second copy | 0 |
-| 10 GB of backup storage | 0 |
-| The machines | 0, if they were in a cupboard |
-| A domain | about 10 to 15 dollars a year |
-| Electricity | about 11 kWh a month for each 15 watts |
-
-So: no *monthly bill*, but not quite nothing. Electricity is the honest line. A small desktop that idles at 15 watts costs a couple of coffees a month at most. An old gaming PC that idles at 80 costs five times as much, and is the wrong machine for this. Measure with a plug-in meter before you decide.
-
-Free plans also change. Nothing here locks you in: the cluster doesn't care whether its visitors come through Cloudflare or something else.
+| <ServiceIcon name="appstore" /> Apple Developer Program | 99 dollars a year |
+| <ServiceIcon name="googleplay" /> Google Play Console | 25 dollars, once |
+| D-U-N-S number | 0 |
+| <ServiceIcon name="revenuecat" /> RevenueCat | 0 up to 2,500 dollars a month, then 1% |
+| <ServiceIcon name="googlecloud" /> Google Cloud, for sign-in and notifications | normally 0 for a small app |
+| <ServiceIcon name="appstore" /> Apple's share | 30%, or 15% in the Small Business Program |
+| <ServiceIcon name="googleplay" /> Google's share of a subscription | 10%, plus 5% with Google's billing (US, UK and EEA) |
 
 ---
 
-## When Not to Do This
+## If You Remember Only Five Things
 
-- **Somebody else depends on it.** One power cut, one provider outage, and it is gone until you are home.
-- **You store other people's personal data.** Then you are an operator with legal duties, and a cupboard is a hard place to explain.
-- **You just want a blog.** A static host is free, faster, and never needs an update. This one runs on one.
-- **You send a lot of data.** Your home's upload speed is the limit, and Cloudflare's free plan isn't meant for streaming video.
+1. **Start the bank, tax and company checks on day one.** No code makes them faster.
+2. **IDs are forever.** Names aren't.
+3. **Back up the upload key.**
+4. **Upload an Android build with billing early.** A lot of Play Console is hidden until you do.
+5. **Let the server decide who has paid.**
 
-For learning Kubernetes, trying out ideas and running your own small things, I don't know of a better deal.
-
----
-
-## Summary: The Shape of It
-
-1. One old machine with Ubuntu, an SSD, a cable and a fixed address
-2. An Ansible playbook that sets it up, and the next one too
-3. K3s on it, and more machines later, only if you need them
-4. Gogs for the plans and Zot for the images, beside the cluster, with a copy elsewhere
-5. A Cloudflare Tunnel for the few things the world may see
-6. Tailscale or NetBird for the things only you may see, if you need them from outside
-7. Flux pulling everything, so the cluster can be rebuilt
-8. One Postgres, a login per app, a backup outside the house
-9. A network policy between your public apps and your home
-
-No open ports, no monthly bill, and a use for that laptop.
+Write down what you did along the way. The second app is mostly copying.
