@@ -2,14 +2,14 @@
 title: Home Cluster
 sidebar_position: 93
 hide_title: true
-categories: homelab, k3s, kubernetes, ansible, postgres, flux, gogs, zot, cloudflare, tailscale, netbird
+categories: homelab, k3s, kubernetes, ansible, postgres, flux, gogs, zot, cloudflare, tailscale, netbird, agentgateway, azure, ollama, vllm, ai
 ---
 
 # A Kubernetes Cluster at Home, for (Almost) Nothing
 
 There is probably a computer in your home that nobody has switched on this year. An old office desktop, a laptop with a tired battery. Together they make a perfectly good Kubernetes cluster, one that can host a public website, a few private apps and a real database, with **no monthly bill and no open port on your router**.
 
-This is a reference architecture based on the cluster I run at home: **Ubuntu**, **K3s**, **Postgres**, **Gogs**, **Zot**, **Flux** and a **Cloudflare Tunnel**, all set up by **Ansible**, with **Tailscale** or **NetBird** if you want to reach it when you are out. There is no code here, just the pieces, how they fit, and why. It is the small cousin of [the private AKS cluster](/private_aks): the same ideas, without the invoice.
+This is a reference architecture based on the cluster I run at home: **Ubuntu**, **K3s**, **Postgres**, **Gogs**, **Zot**, **Flux** and a **Cloudflare Tunnel**, all set up by **Ansible**, with **Tailscale** or **NetBird** if you want to reach it when you are out, and **agentgateway** in front of **Azure AI Foundry** for apps that use AI models. There is no code here, just the pieces, how they fit, and why. It is the small cousin of [the private AKS cluster](/private_aks): the same ideas, without the invoice.
 
 ![A home cluster reached through a Cloudflare Tunnel and a private network](/home-k3s/overview.svg)
 
@@ -28,6 +28,9 @@ This is a reference architecture based on the cluster I run at home: **Ubuntu**,
 | **Flux** | deploys your apps | fetches changes by itself, so nothing has to reach in |
 | **Cloudflare Tunnel** | public access | no port forwarding, free certificates, hides your home address |
 | **Tailscale or NetBird** | private access from outside | optional, and free at this size |
+| **agentgateway** | one door to the AI models | open source, one container, a key and a budget per app |
+| **Azure AI Foundry** | the AI models | Claude, GPT and Mistral behind one account, paid per use |
+| **Ollama or vLLM** | small models at home | optional, for private or simple jobs |
 
 ---
 
@@ -171,16 +174,59 @@ Then restore one. Once. An afternoon now is cheaper than finding out later that 
 
 ---
 
-## 9. Keep It Away From the Rest of Your Home
+## 9. AI Apps: agentgateway and Azure AI Foundry
+
+Sooner or later something you run at home will want an AI model: a chat over your notes, an agent that sorts the photos, a script that summarises the news. An old desktop can't run a good model, so rent one, and put a gateway in between.
+
+![Apps call agentgateway with their own key, and only the gateway calls Azure AI Foundry](/home-k3s/ai.svg)
+
+**Azure AI Foundry** serves models from several makers behind one Azure account: Claude, GPT, Mistral and more. You deploy the ones you want and pay for the tokens you use, with no monthly fee. That is the line on this page that grows with use. An Azure budget only sends an email; it doesn't stop anything. The gateway is what stops it.
+
+**agentgateway** is an open-source gateway built for AI traffic, a Linux Foundation project. Run it **standalone**: one container and one configuration file, next to Gogs and Zot on the server, the same way. It has a Kubernetes mode too, but at home that is more than you need.
+
+What it gives you:
+
+- **The real key lives in one place.** Only the gateway knows the Foundry key. Each app gets a key of its own, and a leaked one is revoked without touching the others.
+- **A budget per app**, in dollars or tokens, over a day, a month or any window you pick. When an app has spent it, the gateway refuses its calls until the window turns over, or only records it, if you'd rather watch first. A runaway loop hits its budget instead of your card. The charge comes after each answer, so an app can go slightly over with its last call.
+- **Rules per app.** Which models an app may use, and how many requests and tokens a minute.
+- **A log of every request**, with its tokens and price, in SQLite or Postgres, and a built-in page to read it. Tell it to keep usage only, without the prompts, unless you need them: prompts are whatever people typed, and deserve the same care as the database.
+- **The same door for tools.** It also sits in front of MCP servers, the tools agents call, and can allow each app only some of their tools.
+
+Two rules make the gateway worth having:
+
+- **Only the gateway may reach the models.** Your apps get the gateway's address, not the internet. If an app can call Foundry directly, someone will paste the real key into it.
+- **Never put it on the tunnel.** It is for your apps, not for visitors. From outside, use the private route.
+
+If you'd rather start with one provider's own API, the gateway still makes sense: changing the model or the provider later is a change in one file, not in every app.
+
+### Models at Home: Ollama or vLLM
+
+The architecture has room for a model of your own, behind the same gateway. **Ollama** runs open models (Llama, Qwen, Gemma, Mistral and many more) on an ordinary machine, on its processor or its graphics card if it has one. **vLLM** is built to serve a model quickly to many users at once, and wants a proper graphics card for it.
+
+Be honest about what a small computer can do. An old desktop with 16 GB of memory holds a compressed model of a few billion parameters, and without a graphics card it answers at a few words a second. That is enough for:
+
+- sorting, tagging and short summaries,
+- turning documents into search indexes,
+- anything that must not leave the house.
+
+It is not enough for an agent that writes code or uses tools reliably, for long documents, or for anything you would compare with Claude or GPT. Those models need far more memory than a home has, which is why the hosted ones are where the real work goes.
+
+For the gateway, a local model is just one more provider. The same key, the same budget (in tokens, since a local model has no price) and the same log. Send small and private jobs home and hard ones to Foundry, and move a job from one to the other by changing the gateway's file, not the app. If a graphics card comes later, that is where vLLM earns its place.
+
+A graphics card working hard draws a few hundred watts, so it changes the electricity line below.
+
+---
+
+## 10. Keep It Away From the Rest of Your Home
 
 This is the part most home cluster guides skip. A public app runs *inside your home network*, next to your laptop, your photos and the printer. If somebody breaks into it, that is where they are standing.
 
 - **Fence in public apps.** A network policy that lets them reach their database and nothing on your home network is the most valuable thing on this page.
-- **Include Gogs and Zot in that fence.** They sit on the server itself, so a policy that only protects the other apps forgets them.
+- **Include Gogs, Zot and agentgateway in that fence.** They sit on the server itself, so a policy that only protects the other apps forgets them.
 - **Put the cluster on a network of its own** if your router can do it. Many have a guest network that does most of the job.
 - **Don't run apps as root**, and don't give them Kubernetes permissions they didn't ask for.
 - **Let Ubuntu install security updates by itself**, and update K3s every few months.
-- **Turn on two-factor sign-in** for Cloudflare, Gogs and Tailscale or NetBird. Those three accounts are the real keys to your house.
+- **Turn on two-factor sign-in** for Cloudflare, Gogs, Azure and Tailscale or NetBird. Those accounts are the real keys to your house, and Azure's is also a credit card.
 
 ---
 
@@ -188,7 +234,7 @@ This is the part most home cluster guides skip. A public app runs *inside your h
 
 | Item | Cost |
 |---|---|
-| Ubuntu, Ansible, K3s, Postgres, Gogs, Zot, Flux | 0 |
+| Ubuntu, Ansible, K3s, Postgres, Gogs, Zot, Flux, agentgateway | 0 |
 | Cloudflare Tunnel, certificates, Access up to 50 people | 0 |
 | Tailscale or NetBird, free plan | 0 |
 | A private repository elsewhere, as the second copy | 0 |
@@ -196,8 +242,12 @@ This is the part most home cluster guides skip. A public app runs *inside your h
 | The machines | 0, if they were in a cupboard |
 | A domain | about 10 to 15 dollars a year |
 | Electricity | about 11 kWh a month for each 15 watts |
+| AI models on Azure AI Foundry | per token, only if you use them, up to the budgets you set |
+| Ollama or vLLM, small models at home | 0, plus electricity |
 
 So: no *monthly bill*, but not quite nothing. Electricity is the honest line. A small desktop that idles at 15 watts costs a couple of coffees a month at most. An old gaming PC that idles at 80 costs five times as much, and is the wrong machine for this. Measure with a plug-in meter before you decide.
+
+The AI models are the other line. They cost nothing until an app uses them, and then what it uses, which is why each app gets its budget in the gateway before its first call.
 
 Free plans also change. Nothing here locks you in: the cluster doesn't care whether its visitors come through Cloudflare or something else.
 
@@ -224,6 +274,7 @@ For learning Kubernetes, trying out ideas and running your own small things, I d
 6. Tailscale or NetBird for the things only you may see, if you need them from outside
 7. Flux pulling everything, so the cluster can be rebuilt
 8. One Postgres, a login per app, a backup outside the house
-9. A network policy between your public apps and your home
+9. agentgateway as the only way to the models, with a key and a budget per app: Azure AI Foundry for real work, Ollama at home for small private jobs
+10. A network policy between your public apps and your home
 
 No open ports, no monthly bill, and a use for that laptop.
